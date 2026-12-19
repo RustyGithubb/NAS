@@ -11,7 +11,26 @@ pub fn list() -> Vec<(String, String)> {
         .collect()
 }
 
-#[cfg(not(windows))]
+/// Linux : le système (« / ») puis les disques montés par l'utilisateur ou le bureau (clés USB,
+/// disques externes, partages) : `/run/media`, `/media`, `/mnt`, lus dans `/proc/mounts`.
+#[cfg(target_os = "linux")]
+pub fn list() -> Vec<(String, String)> {
+    let mut v = vec![(t!("Système (/)", "System (/)").to_string(), "/".to_string())];
+    let mounts = std::fs::read_to_string("/proc/mounts").unwrap_or_default();
+    for line in mounts.lines() {
+        // Champs : périphérique, point de montage (espaces codés « \040 »), type…
+        let Some(dir) = line.split_whitespace().nth(1) else { continue };
+        let dir = dir.replace("\\040", " ");
+        let external = ["/run/media/", "/media/", "/mnt/"].iter().any(|p| dir.starts_with(p));
+        if external && std::path::Path::new(&dir).is_dir() && !v.iter().any(|(_, r)| *r == dir) {
+            let name = std::path::Path::new(&dir).file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| dir.clone());
+            v.push((name, dir));
+        }
+    }
+    v
+}
+
+#[cfg(not(any(windows, target_os = "linux")))]
 pub fn list() -> Vec<(String, String)> {
     vec![("/".to_string(), "/".to_string())]
 }

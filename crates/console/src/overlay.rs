@@ -105,7 +105,8 @@ impl Backdrop {
                 let uv = Rect::from_min_max(Pos2::ZERO, Pos2::new(1.0, 1.0));
                 p.image(t.id(), r, uv, crate::theme::overlay((255.0 * k) as u8));
             }
-            p.rect_filled(r, CornerRadius::ZERO, Color32::from_black_alpha((80.0 * k) as u8));
+            // Voile arrondi comme la fenêtre (style macOS Custom) : rien de peint hors des coins.
+            p.rect_filled(r, crate::titlebar::window_corner(ctx), Color32::from_black_alpha((80.0 * k) as u8));
             clicked = resp.clicked();
         });
         (k, clicked)

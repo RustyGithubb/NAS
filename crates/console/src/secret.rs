@@ -1,5 +1,6 @@
 //! Clé d'accès de l'agent, rangée dans le coffre de mots de passe du système
-//! (Gestionnaire d'identification sous Windows), jamais en clair dans les réglages.
+//! (Gestionnaire d'identification sous Windows, Secret Service sous Linux : KWallet ou GNOME
+//! Keyring), jamais en clair dans les réglages.
 
 const SERVICE: &str = "NAS";
 const USER: &str = "agent-key";

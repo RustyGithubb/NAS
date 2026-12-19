@@ -1,7 +1,7 @@
 //! Réglages de la console, enregistrés en JSON.
 //!
 //! En développement (`cargo run`) : `data/prefs.json` à la racine du projet.
-//! Version installée : dossier de configuration de l'utilisateur (`%APPDATA%\NAS\` sous Windows).
+//! Version installée : dossier de configuration de l'utilisateur (`%APPDATA%\NAS\` sous Windows, `~/.config/NAS/` sous Linux).
 
 use std::path::PathBuf;
 
@@ -9,6 +9,16 @@ use serde::{Deserialize, Serialize};
 
 use crate::i18n::Language;
 use crate::theme::{FontPrefs, ThemeId};
+
+/// Style de la barre de titre dessinée par l'app (sans « Fusionner avec le système »).
+#[derive(Clone, Copy, PartialEq, Debug, Serialize, Deserialize, Default)]
+pub enum WindowStyle {
+    /// Boutons rectangulaires à droite, coins carrés.
+    #[default]
+    Windows,
+    /// Façon Entraille (thème Linux) : pastilles de couleur, coins arrondis.
+    MacCustom,
+}
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
@@ -21,6 +31,11 @@ pub struct Prefs {
     pub animation: Animation,
     /// Police et taille de chaque groupe de textes.
     pub fonts: FontPrefs,
+    /// « Fusionner avec le système » : cadre de fenêtre du système (coins arrondis, boutons
+    /// réduire / agrandir / fermer) au lieu de la barre de titre de l'app.
+    pub system_frame: bool,
+    /// Style de la barre de titre de l'app quand `system_frame` est désactivé.
+    pub window_style: WindowStyle,
     /// Onglet Fichiers : affichage en galerie (sinon en liste).
     pub files_gallery: bool,
     /// Onglet Fichiers : dossiers favoris.
@@ -67,6 +82,8 @@ impl Default for Prefs {
             agent_addr: format!("127.0.0.1:{}", nas_proto::DEFAULT_PORT),
             animation: Animation::default(),
             fonts: FontPrefs::default(),
+            system_frame: false,
+            window_style: WindowStyle::default(),
             files_gallery: false,
             favorites: Vec::new(),
             files_tabs: vec![Place::Home],

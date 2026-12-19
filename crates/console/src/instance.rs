@@ -1,4 +1,4 @@
-//! Instance unique (Windows, version installée) : relancer la console ramène au premier plan la
+//! Instance unique (Windows et Linux, version installée) : relancer la console ramène au premier plan la
 //! fenêtre déjà ouverte au lieu d'en ouvrir une deuxième. Après une mise à jour, la nouvelle
 //! version attend que l'ancienne se ferme. En développement (`cargo run`), pas de contrôle.
 
@@ -12,7 +12,11 @@ pub fn single_instance() -> bool {
     {
         win::single_instance(std::env::args().any(|a| a == AFTER_UPDATE))
     }
-    #[cfg(not(all(windows, not(debug_assertions))))]
+    #[cfg(all(target_os = "linux", not(debug_assertions)))]
+    {
+        linux::single_instance(std::env::args().any(|a| a == AFTER_UPDATE))
+    }
+    #[cfg(not(all(any(windows, target_os = "linux"), not(debug_assertions))))]
     true
 }
 
@@ -24,8 +28,63 @@ pub fn start(cc: &eframe::CreationContext<'_>) {
     {
         win::listen(cc.egui_ctx.clone(), w.hwnd.get());
     }
-    #[cfg(not(all(windows, not(debug_assertions))))]
+    #[cfg(all(target_os = "linux", not(debug_assertions)))]
+    linux::listen(cc.egui_ctx.clone());
+    #[cfg(not(all(any(windows, target_os = "linux"), not(debug_assertions))))]
     let _ = cc;
+}
+
+/// Linux : prise locale (socket Unix) dans le dossier d'exécution de l'utilisateur
+/// (`$XDG_RUNTIME_DIR`, privé) ; s'y connecter demande à l'instance déjà ouverte de se montrer.
+#[cfg(all(target_os = "linux", not(debug_assertions)))]
+mod linux {
+    use eframe::egui;
+    use std::os::unix::net::{UnixListener, UnixStream};
+    use std::path::PathBuf;
+    use std::sync::Mutex;
+
+    /// Prise ouverte par [`single_instance`], écoutée par [`listen`] une fois la fenêtre créée.
+    static LISTENER: Mutex<Option<UnixListener>> = Mutex::new(None);
+
+    fn path() -> PathBuf {
+        let dir = std::env::var_os("XDG_RUNTIME_DIR").map(PathBuf::from).unwrap_or_else(std::env::temp_dir);
+        let user = std::env::var("USER").unwrap_or_default();
+        dir.join(format!("nas-console-{user}.sock"))
+    }
+
+    /// `false` si une autre instance tourne : on lui demande de se montrer. `after_update` : on
+    /// attend plutôt qu'elle se ferme (10 s au plus).
+    pub fn single_instance(after_update: bool) -> bool {
+        let path = path();
+        for _ in 0..100 {
+            if UnixStream::connect(&path).is_err() {
+                // Personne n'écoute : prise laissée par une instance arrêtée, on la remplace.
+                let _ = std::fs::remove_file(&path);
+                if let Ok(l) = UnixListener::bind(&path) {
+                    *LISTENER.lock().unwrap_or_else(|e| e.into_inner()) = Some(l);
+                }
+                return true;
+            }
+            if !after_update {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(100));
+        }
+        // La connexion réussie (ouverte puis fermée) suffit comme demande.
+        false
+    }
+
+    /// Fil d'écoute : à chaque demande d'une autre instance, la fenêtre revient au premier plan.
+    pub fn listen(ctx: egui::Context) {
+        let Some(l) = LISTENER.lock().unwrap_or_else(|e| e.into_inner()).take() else { return };
+        let _ = std::thread::Builder::new().name("nas-instance".into()).spawn(move || {
+            for _ in l.incoming().flatten() {
+                ctx.send_viewport_cmd(egui::ViewportCommand::Minimized(false));
+                ctx.send_viewport_cmd(egui::ViewportCommand::Focus);
+                ctx.request_repaint();
+            }
+        });
+    }
 }
 
 #[cfg(all(windows, not(debug_assertions)))]

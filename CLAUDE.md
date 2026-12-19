@@ -1,7 +1,7 @@
 # NAS (nom provisoire)
 
 Pilotage d'un Mac mini 2014 (8 Go, Debian) reconverti en serveur. Workspace Cargo :
-- `crates/console` : app de bureau Rust (egui) sous Windows. DA reprise de WorkTable (`../WorkTable`) : thèmes, pilule flottante, sélection liquide, barre de titre intégrée, textes `t!`/`tf!`.
+- `crates/console` : app de bureau Rust (egui) sous Windows et Linux (Rocky 10 : X11/XWayland forcé, `NAS_WAYLAND=1` pour Wayland ; compilation : `dbus-devel`). DA reprise de WorkTable (`../WorkTable`) : thèmes, pilule flottante, sélection liquide, barre de titre intégrée, textes `t!`/`tf!`.
 - `crates/agent` : serveur sur le Mac mini, répond à la console. Sous Windows, ce qui est propre à Linux (systemd, journald, SMART) est simulé.
 - `crates/proto` : types partagés (`proto::sync` : synchronisation des apps).
 - `crates/sync-client` : client de synchronisation pour les apps (WorkTable…) : chiffrement de bout en bout + connexion à `/sync/…`. Bloquant (ureq), à appeler hors de l'interface.
@@ -36,23 +36,23 @@ Pilotage d'un Mac mini 2014 (8 Go, Debian) reconverti en serveur. Workspace Carg
 
 ## Carte du code (crates/console/src)
 - main.rs, app.rs : démarrage, boucle principale, enum `Tab`
-- instance.rs : instance unique (Windows, version installée) ; `--after-update` : la nouvelle version attend que l'ancienne se ferme ; sans contrôle en debug
+- instance.rs : instance unique (Windows ; Linux : socket Unix dans `$XDG_RUNTIME_DIR` ; version installée) ; `--after-update` : la nouvelle version attend que l'ancienne se ferme ; sans contrôle en debug
 - build.rs + assets/logo.ico, logo.png : icône de l'exe (ressources Windows) et de la fenêtre
 - theme.rs (thèmes + polices par groupe), liquid.rs, titlebar.rs, i18n.rs, widgets.rs (carte qui tremble, sélecteur segmenté) : repris de WorkTable
 - sidebar.rs : pilule flottante, pastille Compte (ronde, en haut à gauche), logo vectoriel (roue au clic → tremblement des cartes), icônes
 - account_panel.rs : panneau Compte (clic sur la pastille) : adresse de l'agent et clé d'accès en champs protégés, état de la liaison, mises à jour de l'agent ; initiales du nom déclaré par l'agent + pastille d'état
 - overlay.rs : fond flouté `Backdrop` et cadre `overlay_frame`, repris de la recherche Ctrl+Espace de WorkTable
 - prefs.rs : réglages (data/prefs.json en dev ; thème, langue, adresse, animation, polices), enregistrés 0,5 s après la dernière modification
-- secret.rs : clé d'accès dans le coffre du système (crate keyring), jamais dans prefs.json
-- drives.rs : disques de ce PC et leur nom (GetVolumeInformationW sous Windows)
+- secret.rs : clé d'accès dans le coffre du système (crate keyring ; Linux : Secret Service, KWallet ou GNOME Keyring), jamais dans prefs.json
+- drives.rs : disques de ce PC et leur nom (GetVolumeInformationW sous Windows ; Linux : « / » et montages de /run/media, /media, /mnt)
 - preview.rs : aperçus du volet Détails des Fichiers (images décodées hors de l'interface, début des textes) et vignettes de la vue en grandes icônes
 - ole_drag.rs (Windows seulement) : glisser des fichiers de la console vers l'Explorateur / le Bureau (glisser-déposer OLE, objets COM écrits à la main avec windows-sys)
 - tabs/sync.rs : onglet Synchro (vue d'ensemble, répertoire d'apps, comptes, invitations, postes) ; données via `server.poll_sync` / `sync_action` / `sync_invite`
 - server.rs : liaison avec l'agent (état + services toutes les 2 s ; actions, journaux, fichiers et transferts dans des fils à part ; téléchargements dans Téléchargements\NAS)
-- update.rs : mise à jour de la console depuis les releases GitHub (archive `nas-console-x86_64-pc-windows-msvc.zip` + SHA-256, self-replace ; désactivé en debug) ; carte dans Réglages › Général, pastille sur Réglages
+- update.rs : mise à jour de la console depuis les releases GitHub (archive `nas-console-x86_64-pc-windows-msvc.zip` ou `nas-console-x86_64-unknown-linux-gnu.tar.xz` + SHA-256, self-replace ; désactivé en debug) ; carte dans Réglages › Général, pastille sur Réglages
 - icons.rs : émojis Twemoji (assets/emoji, CC-BY 4.0) par type de fichier et par emplacement
 - tabs/ : mod.rs (en-tête, agent indisponible, lignes de détail), dashboard.rs, services.rs, sites.rs, logs.rs, files.rs (explorateur façon Windows : onglets, barre d'adresse et de commandes, Accueil, Galerie, Détails, liste / grandes icônes, recherche instantanée, presse-papiers, épinglés, « Ce PC », glisser-déposer serveur ↔ PC, onglet Transferts), settings.rs (panneau Réglages, pilule ⚙️ ; sans le serveur, passé dans account_panel.rs)
-- Racine (hors crates) : dist-workspace.toml + .github/workflows/release.yml (cargo-dist 0.32.0 ; tag vX.Y.Z → console Windows .zip et agent Linux .tar.xz), installer/ (NAS.iss, build.ps1 → installer\Output\NAS-<version>-setup.exe)
+- Racine (hors crates) : dist-workspace.toml + .github/workflows/release.yml (cargo-dist 0.32.0 ; tag vX.Y.Z → console Windows .zip et Linux .tar.xz, agent Linux .tar.xz), installer/ (NAS.iss, build.ps1 → installer\Output\NAS-<version>-setup.exe ; install-linux.sh : console dans ~/.local/bin + lanceur NAS.desktop)
 
 ## Agent (crates/agent/src)
 - main.rs : serveur HTTP (tiny_http), routes `/api/…` ; écoute sur `NAS_AGENT_ADDR` (défaut 127.0.0.1:7878)

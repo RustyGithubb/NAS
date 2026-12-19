@@ -139,14 +139,17 @@ impl NasApp {
                 .with_position(d.pos)
                 .with_inner_size([1000.0, 660.0])
                 .with_min_inner_size([720.0, 480.0])
-                .with_decorations(false)
+                .with_decorations(titlebar::system_frame())
+                .with_transparent(true)
                 .with_window_level(level);
             let (server, prefs) = (&self.server, &mut self.prefs);
             ctx.show_viewport_immediate(egui::ViewportId::from_hash_of(("nas_files_tab", d.id)), builder, |ui, _class| {
                 let ctx = ui.ctx().clone();
                 let window = ui.max_rect();
+                titlebar::sync_system_frame(&ctx);
                 let margin = Margin { left: 16, right: 16, top: (titlebar::HEIGHT + 6.0) as i8, bottom: 16 };
-                egui::CentralPanel::no_frame().frame(egui::Frame::new().fill(theme::BG()).inner_margin(margin)).show(ui, |ui| {
+                let bg = egui::Frame::new().fill(theme::BG()).corner_radius(titlebar::window_corner(&ctx)).stroke(titlebar::window_stroke(&ctx));
+                egui::CentralPanel::no_frame().frame(bg.inner_margin(margin)).show(ui, |ui| {
                     new.push(tabs::files::show(ui, &mut d.files, server, link, &addr, prefs, true));
                 });
                 titlebar::show_float(&ctx, window, &title, &mut d.on_top);
@@ -164,7 +167,7 @@ impl NasApp {
         }
     }
 
-    /// Fenêtre volante de l'explorateur : vraie fenêtre Windows, même barre de titre maison,
+    /// Fenêtre volante de l'explorateur : vraie fenêtre du système, même barre de titre maison,
     /// épingle « toujours au premier plan ». La fermer ramène l'explorateur dans la console.
     fn files_window(&mut self, ctx: &egui::Context, link: &crate::server::Link) {
         let rect = *self.float_rect.get_or_insert_with(|| self.prefs.files_window.unwrap_or([120.0, 120.0, 1100.0, 720.0]));
@@ -174,7 +177,8 @@ impl NasApp {
             .with_position([rect[0], rect[1]])
             .with_inner_size([rect[2], rect[3]])
             .with_min_inner_size([720.0, 480.0])
-            .with_decorations(false)
+            .with_decorations(titlebar::system_frame())
+            .with_transparent(true)
             .with_window_level(level);
         let addr = self.prefs.agent_addr.clone();
         let (files, server, prefs) = (&mut self.files, &self.server, &mut self.prefs);
@@ -182,9 +186,11 @@ impl NasApp {
         ctx.show_viewport_immediate(egui::ViewportId::from_hash_of("nas_files_window"), builder, |ui, _class| {
             let ctx = ui.ctx().clone();
             let window = ui.max_rect();
+            titlebar::sync_system_frame(&ctx);
             let margin = Margin { left: 16, right: 16, top: (titlebar::HEIGHT + 6.0) as i8, bottom: 16 };
             let mut back = false;
-            egui::CentralPanel::no_frame().frame(egui::Frame::new().fill(theme::BG()).inner_margin(margin)).show(ui, |ui| {
+            let bg = egui::Frame::new().fill(theme::BG()).corner_radius(titlebar::window_corner(&ctx)).stroke(titlebar::window_stroke(&ctx));
+            egui::CentralPanel::no_frame().frame(bg.inner_margin(margin)).show(ui, |ui| {
                 let out = tabs::files::show(ui, files, server, link, &addr, prefs, true);
                 back = out.toggle_float;
                 detach = out.detach;
@@ -206,6 +212,12 @@ impl NasApp {
 }
 
 impl eframe::App for NasApp {
+    /// Fond transparent : les coins arrondis du style macOS Custom laissent voir le bureau (la
+    /// fenêtre est sinon entièrement recouverte par l'interface).
+    fn clear_color(&self, _visuals: &egui::Visuals) -> [f32; 4] {
+        [0.0; 4]
+    }
+
     /// Fermeture : dernier enregistrement des réglages.
     fn on_exit(&mut self, _gl: Option<&eframe::glow::Context>) {
         if self.prefs_dirty.take().is_some() {
@@ -216,6 +228,8 @@ impl eframe::App for NasApp {
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         let window = ui.max_rect();
         crate::liquid::set_settings(ui.ctx(), self.prefs.animation);
+        titlebar::apply_system_frame(ui.ctx(), self.prefs.system_frame);
+        titlebar::set_mac_style(self.prefs.window_style == crate::prefs::WindowStyle::MacCustom);
         let before = self.prefs.clone();
         let key_before = self.key.clone();
         let link = self.server.link();
@@ -223,7 +237,9 @@ impl eframe::App for NasApp {
         // L'onglet ouvert occupe toute la fenêtre ; la marge gauche réserve la place de la barre flottante.
         let margin = Margin { left: theme::CONTENT_LEFT_INSET, right: 32, top: 36, bottom: 32 };
         let mut open_logs = None;
-        egui::CentralPanel::no_frame().frame(egui::Frame::new().fill(theme::BG()).inner_margin(margin)).show(ui, |ui| match self.current {
+        // Coins arrondis et contour en style de fenêtre macOS Custom.
+        let bg = egui::Frame::new().fill(theme::BG()).corner_radius(titlebar::window_corner(ui.ctx())).stroke(titlebar::window_stroke(ui.ctx()));
+        egui::CentralPanel::no_frame().frame(bg.inner_margin(margin)).show(ui, |ui| match self.current {
             Tab::Dashboard => tabs::dashboard::show(ui, &link, &self.prefs.agent_addr, &self.server),
             Tab::Services => open_logs = tabs::services::show(ui, &mut self.services, &self.server, &link, &self.prefs.agent_addr),
             Tab::Sites => open_logs = tabs::sites::show(ui, &mut self.sites, &self.server, &link, &self.prefs.agent_addr),

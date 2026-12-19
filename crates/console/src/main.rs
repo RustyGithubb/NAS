@@ -1,4 +1,4 @@
-//! NAS — console : pilotage du serveur depuis Windows.
+//! NAS — console : pilotage du serveur depuis Windows ou Linux.
 
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
@@ -34,11 +34,27 @@ fn main() -> eframe::Result<()> {
             .with_title("NAS")
             .with_inner_size([1180.0, 760.0])
             .with_min_inner_size([820.0, 540.0])
+            // Tampon d'image avec transparence : coins arrondis du style macOS Custom.
+            .with_transparent(true)
             // Pas de barre de titre Windows : l'app dessine la sienne (déplacement, boutons, bords).
+            // Option « Fusionner avec le système » : cadre du système rétabli au chargement des
+            // préférences (`titlebar::apply_system_frame`).
             .with_decorations(false)
             // Icône de la fenêtre et de la barre des tâches (logo de la barre latérale).
-            .with_icon(eframe::icon_data::from_png_bytes(include_bytes!("../assets/logo.png")).unwrap_or_default()),
+            .with_icon(eframe::icon_data::from_png_bytes(include_bytes!("../assets/logo.png")).unwrap_or_default())
+            // Linux : identifiant de la fenêtre, relié au lanceur NAS.desktop (installer/install-linux.sh).
+            .with_app_id("NAS"),
         renderer: eframe::Renderer::Glow,
+        // Linux : X11 (XWayland sous Wayland), comme WorkTable : sous Wayland, la barre de titre de
+        // l'app (déplacement), le dépôt de fichiers et la saisie sont peu fiables. Sans X11
+        // (`DISPLAY` absent) ou avec `NAS_WAYLAND=1`, winit choisit seul.
+        #[cfg(target_os = "linux")]
+        event_loop_builder: (std::env::var_os("NAS_WAYLAND").is_none() && std::env::var_os("DISPLAY").is_some()).then(|| {
+            Box::new(|b: &mut winit::event_loop::EventLoopBuilder<eframe::UserEvent>| {
+                use winit::platform::x11::EventLoopBuilderExtX11;
+                b.with_x11();
+            }) as eframe::EventLoopBuilderHook
+        }),
         ..Default::default()
     };
     eframe::run_native(

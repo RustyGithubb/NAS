@@ -206,7 +206,19 @@ fn themes(ui: &mut egui::Ui, prefs: &mut Prefs) {
                 .color(theme::TEXT_FAINT()),
         );
         ui.add_space(6.0);
-        ui.add_space(4.0);
+        ui.checkbox(
+            &mut prefs.system_frame,
+            t!("Fusionner avec le système (cadre, coins arrondis et boutons de fenêtre du système)", "Blend in with the system (system window frame, rounded corners and buttons)"),
+        );
+        ui.add_enabled_ui(!prefs.system_frame, |ui| {
+            ui.horizontal(|ui| {
+                use crate::prefs::WindowStyle;
+                ui.label(t!("Style de fenêtre", "Window style"));
+                ui.selectable_value(&mut prefs.window_style, WindowStyle::Windows, "Windows");
+                ui.selectable_value(&mut prefs.window_style, WindowStyle::MacCustom, "macOS Custom");
+            });
+        });
+        ui.add_space(10.0);
         let gap = 10.0;
         let cols = 3;
         let w = ((ui.available_width() - gap * (cols - 1) as f32) / cols as f32).floor();

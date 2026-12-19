@@ -966,7 +966,6 @@ fn command_bar(ui: &mut egui::Ui, st: &mut State, server: &Server, prefs: &mut P
                     todo.push(Do::NewFolder);
                     ui.close();
                 }
-                #[cfg(windows)]
                 if tab.folder().is_some() && ui.button(t!("⬆  Envoyer des fichiers…", "⬆  Upload files…")).clicked() {
                     if let Some((root, dir)) = tab.folder() {
                         let (server, root, dir) = (server.handle_pub(), root.to_string(), dir.to_string());
@@ -980,7 +979,6 @@ fn command_bar(ui: &mut egui::Ui, st: &mut State, server: &Server, prefs: &mut P
                 }
             });
         });
-        let _ = server;
         sep_v(ui);
         ui.menu_button(RichText::new(t!("⇅  Trier  ▾", "⇅  Sort  ▾")).size(13.5), |ui| {
             ui.set_min_width(180.0);
@@ -1911,13 +1909,10 @@ fn run(d: Do, st: &mut State, server: &Server, prefs: &mut Prefs, items: &[Item]
         Do::Open(it) if it.local() => crate::server::open_local(Path::new(&it.path)),
         Do::Open(it) => server.download(&it.root, &it.path, true),
         Do::Download(list) => {
-            // Windows : on choisit le dossier ; ailleurs : Téléchargements.
+            // On choisit le dossier (Téléchargements proposé d'abord).
             let server = server.handle_pub();
             std::thread::spawn(move || {
-                #[cfg(windows)]
                 let dest = rfd::FileDialog::new().set_directory(crate::server::download_dir()).pick_folder();
-                #[cfg(not(windows))]
-                let dest = Some(crate::server::download_dir());
                 if let Some(dest) = dest {
                     for it in list {
                         server.download_to(&it.root, &it.path, it.entry.is_dir, dest.clone(), false);

@@ -1,14 +1,21 @@
 [package]
 name = "nas-console"
-description = "Console de pilotage du serveur (Windows)"
+description = "Console de pilotage du serveur (Windows, Linux)"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 repository.workspace = true
 
-# Release : console publiée pour Windows seulement (archive .zip).
+# Release : console Windows (archive .zip) et Linux (archive .tar.xz, avec le script
+# d'installation et l'icône du lanceur).
 [package.metadata.dist]
-targets = ["x86_64-pc-windows-msvc"]
+targets = ["x86_64-pc-windows-msvc", "x86_64-unknown-linux-gnu"]
+include = ["../../installer/install-linux.sh", "assets/logo.png"]
+
+# keyring (Secret Service) : libdbus à la compilation de la version Linux.
+[package.metadata.dist.dependencies.apt]
+libdbus-1-dev = "*"
+pkg-config = "*"
 
 [dependencies]
 nas-proto = { path = "../proto" }
@@ -20,16 +27,18 @@ directories = "6.0.0"
 # Suppression des fichiers de ce PC : vers la Corbeille de Windows, pas définitivement.
 trash = "5"
 eframe = { version = "0.37.0", features = ["glow"] }
-# Clé d'accès de l'agent rangée dans le coffre de mots de passe du système (comme WorkTable).
-keyring = { version = "3", features = ["windows-native", "apple-native", "linux-native"] }
+# Clé d'accès de l'agent rangée dans le coffre de mots de passe du système (comme WorkTable) :
+# une feature par plateforme (sections [target] plus bas).
+keyring = "3"
+# Fenêtres « Ouvrir » et « Choisir un dossier » du système (envoi, téléchargement).
+rfd = "0.15"
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.154"
 # Requêtes HTTP vers l'agent (sans moteur asynchrone) ; HTTPS (« tls ») pour les mises à jour
 # publiées sur GitHub.
 ureq = { version = "2", default-features = false, features = ["json", "tls"] }
-# Mises à jour : empreinte SHA-256 et archive .zip de la version publiée, remplacement de l'exe.
+# Mises à jour : empreinte SHA-256 de la version publiée, remplacement de l'exe.
 sha2 = "0.10"
-zip = { version = "9.0.5", default-features = false, features = ["deflate"] }
 self-replace = "1.5.0"
 urlencoding = "2.1.3"
 # Images de profil des comptes de synchro, envoyées par l'agent en base64.
@@ -55,8 +64,24 @@ windows-sys = { version = "0.59", features = [
     "Win32_UI_WindowsAndMessaging",
     "Win32_UI_Shell",
 ] }
-# Fenêtres « Ouvrir » et « Choisir un dossier » de Windows (envoi, téléchargement).
-rfd = "0.15"
+keyring = { version = "3", features = ["windows-native"] }
+
+[target.'cfg(not(target_os = "linux"))'.dependencies]
+# Mise à jour automatique : archive .zip de la release Windows.
+zip = { version = "9.0.5", default-features = false, features = ["deflate"] }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+keyring = { version = "3", features = ["apple-native"] }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+# Clé persistante (Secret Service : KWallet, GNOME Keyring) avec cache dans le trousseau du noyau.
+# Compilation : libdbus (dbus-devel sous Rocky, libdbus-1-dev sous Ubuntu).
+keyring = { version = "3", features = ["linux-native-sync-persistent", "crypto-rust"] }
+# Mise à jour automatique : archive .tar.xz de la release Linux (décompression en Rust pur).
+tar = "0.4"
+lzma-rs = "0.3"
+# Démarrage en X11 (main.rs) : même version que celle d'eframe.
+winit = { version = "0.30", default-features = false, features = ["x11"] }
 
 [build-dependencies]
 # Icône du fichier .exe (Explorateur Windows), à partir de assets/logo.ico.
