@@ -1,5 +1,5 @@
 # Vérifications à chaque push sur main et à chaque pull request : mise en forme, lints
-# (avertissements = erreurs), tests. La console est vérifiée sous Windows, l'agent sous Linux
+# (avertissements = erreurs), tests. Console et agent vérifiés sous Windows et sous Linux
 # (comme sur le Mac mini).
 name: CI
 
@@ -27,6 +27,10 @@ jobs:
         with:
           components: rustfmt, clippy
       - uses: Swatinem/rust-cache@v2
+      # Console sous Linux : coffre de mots de passe (keyring, Secret Service) → libdbus.
+      - name: Dépendances Linux
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libdbus-1-dev pkg-config
       - name: Mise en forme
         run: cargo fmt --all -- --check
       - name: Clippy
