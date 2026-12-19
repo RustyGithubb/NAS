@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.1 — 2026-12-19
+### Ajouts
+- Console pour Linux (testée sur Rocky 10) : archive `nas-console-x86_64-unknown-linux-gnu.tar.xz` avec `install-linux.sh` (console dans `~/.local/bin`, lanceur « NAS » dans le menu des applications). Clé d'accès gardée dans le coffre du bureau (KWallet, GNOME Keyring), une seule fenêtre à la fois, mise à jour automatique depuis Réglages comme sous Windows. « Ce PC » montre « / » et les disques branchés.
+- Réglages › Apparence : « Fusionner avec le système » (cadre, coins arrondis et boutons de fenêtre du système) et style de fenêtre Windows ou macOS Custom (pastilles de couleur, coins arrondis), comme dans WorkTable. Les fenêtres de l'explorateur suivent.
+### Modifications
+- Fichiers : « Envoyer des fichiers… » et le choix du dossier de téléchargement existent aussi sous Linux.
+- Limite : sous Linux, glisser des fichiers de la console vers le bureau ou le gestionnaire de fichiers n'est pas possible (Windows seulement).
+
 ## 0.2.0 — 2026-11-26
 ### Ajouts
 - Synchro : les comptes peuvent se connecter « via Google ». À la création (Synchro › Nouveau compte), on choisit Classique ou Via Google et on indique l'adresse Google. L'app se connecte avec Google sans code d'invitation ; le mot de passe de chiffrement reste demandé, le serveur ne lit jamais les données. L'adresse Google s'affiche dans la fiche du compte.
