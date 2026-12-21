@@ -10,6 +10,7 @@ mod drives;
 mod icons;
 mod instance;
 mod liquid;
+mod matiere;
 #[cfg(windows)]
 mod ole_drag;
 mod overlay;

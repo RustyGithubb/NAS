@@ -39,6 +39,7 @@ Pilotage d'un Mac mini 2014 (8 Go, Debian) reconverti en serveur. Workspace Carg
 - instance.rs : instance unique (Windows ; Linux : socket Unix dans `$XDG_RUNTIME_DIR` ; version installée) ; `--after-update` : la nouvelle version attend que l'ancienne se ferme ; sans contrôle en debug
 - build.rs + assets/logo.ico, logo.png : icône de l'exe (ressources Windows) et de la fenêtre
 - theme.rs (thèmes + polices par groupe), liquid.rs, titlebar.rs, i18n.rs, widgets.rs (carte qui tremble, sélecteur segmenté) : repris de WorkTable
+- matiere.rs : matière de la fenêtre (opaque, transparent, verre, aquarelle ; flou KWin/DWM ; synchro Entraille) ; tuiles et interrupteurs des Réglages, copie identique de Visceral Settings
 - sidebar.rs : pilule flottante, pastille Compte (ronde, en haut à gauche), logo vectoriel (roue au clic → tremblement des cartes), icônes
 - account_panel.rs : panneau Compte (clic sur la pastille) : adresse de l'agent et clé d'accès en champs protégés, état de la liaison, mises à jour de l'agent ; initiales du nom déclaré par l'agent + pastille d'état
 - overlay.rs : fond flouté `Backdrop` et cadre `overlay_frame`, repris de la recherche Ctrl+Espace de WorkTable

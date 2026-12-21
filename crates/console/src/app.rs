@@ -62,6 +62,8 @@ pub struct NasApp {
     account: crate::account_panel::AccountPanel,
     /// Panneau Réglages (clic sur la pilule ⚙️).
     settings: tabs::settings::SettingsPanel,
+    /// Matière de la fenêtre principale pendant que l'app tourne (synchro, flou du système, fond d'écran).
+    matiere: crate::matiere::Matiere,
     /// Mises à jour de la console (versions publiées sur GitHub).
     update: crate::update::Updater,
     services: tabs::services::State,
@@ -106,6 +108,7 @@ impl NasApp {
             key_error: None,
             account: Default::default(),
             settings: Default::default(),
+            matiere: Default::default(),
             update,
             services: Default::default(),
             sites: Default::default(),
@@ -142,13 +145,15 @@ impl NasApp {
                 .with_decorations(titlebar::system_frame())
                 .with_transparent(true)
                 .with_window_level(level);
-            let (server, prefs) = (&self.server, &mut self.prefs);
+            let (server, prefs, matiere) = (&self.server, &mut self.prefs, &self.matiere);
             ctx.show_viewport_immediate(egui::ViewportId::from_hash_of(("nas_files_tab", d.id)), builder, |ui, _class| {
                 let ctx = ui.ctx().clone();
                 let window = ui.max_rect();
                 titlebar::sync_system_frame(&ctx);
                 let margin = Margin { left: 16, right: 16, top: (titlebar::HEIGHT + 6.0) as i8, bottom: 16 };
-                let bg = egui::Frame::new().fill(theme::BG()).corner_radius(titlebar::window_corner(&ctx)).stroke(titlebar::window_stroke(&ctx));
+                // Matière de l'app : teinte et aquarelle ; pas de flou du système (fenêtre native inaccessible).
+                matiere.peindre(&ctx, ui.painter(), window, titlebar::window_corner(&ctx), &prefs.matiere);
+                let bg = egui::Frame::new().corner_radius(titlebar::window_corner(&ctx)).stroke(titlebar::window_stroke(&ctx));
                 egui::CentralPanel::no_frame().frame(bg.inner_margin(margin)).show(ui, |ui| {
                     new.push(tabs::files::show(ui, &mut d.files, server, link, &addr, prefs, true));
                 });
@@ -181,7 +186,7 @@ impl NasApp {
             .with_transparent(true)
             .with_window_level(level);
         let addr = self.prefs.agent_addr.clone();
-        let (files, server, prefs) = (&mut self.files, &self.server, &mut self.prefs);
+        let (files, server, prefs, matiere) = (&mut self.files, &self.server, &mut self.prefs, &self.matiere);
         let mut detach = None;
         ctx.show_viewport_immediate(egui::ViewportId::from_hash_of("nas_files_window"), builder, |ui, _class| {
             let ctx = ui.ctx().clone();
@@ -189,7 +194,9 @@ impl NasApp {
             titlebar::sync_system_frame(&ctx);
             let margin = Margin { left: 16, right: 16, top: (titlebar::HEIGHT + 6.0) as i8, bottom: 16 };
             let mut back = false;
-            let bg = egui::Frame::new().fill(theme::BG()).corner_radius(titlebar::window_corner(&ctx)).stroke(titlebar::window_stroke(&ctx));
+            // Matière de l'app : teinte et aquarelle ; pas de flou du système (fenêtre native inaccessible).
+            matiere.peindre(&ctx, ui.painter(), window, titlebar::window_corner(&ctx), &prefs.matiere);
+            let bg = egui::Frame::new().corner_radius(titlebar::window_corner(&ctx)).stroke(titlebar::window_stroke(&ctx));
             egui::CentralPanel::no_frame().frame(bg.inner_margin(margin)).show(ui, |ui| {
                 let out = tabs::files::show(ui, files, server, link, &addr, prefs, true);
                 back = out.toggle_float;
@@ -225,7 +232,7 @@ impl eframe::App for NasApp {
         }
     }
 
-    fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
+    fn ui(&mut self, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
         let window = ui.max_rect();
         crate::liquid::set_settings(ui.ctx(), self.prefs.animation);
         titlebar::apply_system_frame(ui.ctx(), self.prefs.system_frame);
@@ -237,8 +244,11 @@ impl eframe::App for NasApp {
         // L'onglet ouvert occupe toute la fenêtre ; la marge gauche réserve la place de la barre flottante.
         let margin = Margin { left: theme::CONTENT_LEFT_INSET, right: 32, top: 36, bottom: 32 };
         let mut open_logs = None;
-        // Coins arrondis et contour en style de fenêtre macOS Custom.
-        let bg = egui::Frame::new().fill(theme::BG()).corner_radius(titlebar::window_corner(ui.ctx())).stroke(titlebar::window_stroke(ui.ctx()));
+        // Fond : matière de la fenêtre (règle 13), peinte sous le contenu. Coins arrondis et contour en style
+        // de fenêtre macOS Custom.
+        self.matiere.update(ui.ctx(), frame, &self.prefs.matiere);
+        self.matiere.peindre(ui.ctx(), ui.painter(), window, titlebar::window_corner(ui.ctx()), &self.prefs.matiere);
+        let bg = egui::Frame::new().corner_radius(titlebar::window_corner(ui.ctx())).stroke(titlebar::window_stroke(ui.ctx()));
         egui::CentralPanel::no_frame().frame(bg.inner_margin(margin)).show(ui, |ui| match self.current {
             Tab::Dashboard => tabs::dashboard::show(ui, &link, &self.prefs.agent_addr, &self.server),
             Tab::Services => open_logs = tabs::services::show(ui, &mut self.services, &self.server, &link, &self.prefs.agent_addr),
@@ -289,7 +299,7 @@ impl eframe::App for NasApp {
             self.account.toggle(ui.ctx(), &self.prefs, &self.key);
         }
         self.account.show(ui.ctx(), &mut self.prefs, &mut self.key, self.key_error.as_deref(), &link, &self.server);
-        self.settings.show(ui.ctx(), &mut self.prefs, &self.update);
+        self.settings.show(ui.ctx(), &mut self.prefs, &self.update, &self.matiere);
         titlebar::show(ui.ctx(), window);
         if self.prefs.files_floating {
             self.files_window(ui.ctx(), &link);

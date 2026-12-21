@@ -37,7 +37,7 @@ impl SettingsPanel {
         }
     }
 
-    pub fn show(&mut self, ctx: &egui::Context, prefs: &mut Prefs, update: &crate::update::Updater) {
+    pub fn show(&mut self, ctx: &egui::Context, prefs: &mut Prefs, update: &crate::update::Updater, matiere: &crate::matiere::Matiere) {
         if !self.open {
             return;
         }
@@ -78,7 +78,7 @@ impl SettingsPanel {
                     }
                     scroll.show(ui, |ui| {
                         general(ui, prefs, update);
-                        themes(ui, prefs);
+                        themes(ui, prefs, matiere);
                         fonts(ui, prefs);
                         animations(ui, prefs);
                         section(ui, t!("À propos", "About"), &[("Version", t!("Console NAS", "NAS console"), Value::Text(env!("CARGO_PKG_VERSION")))]);
@@ -197,7 +197,7 @@ fn updates(ui: &mut egui::Ui, update: &crate::update::Updater) {
 }
 
 /// Choix du thème (12 thèmes), chacun montré par un aperçu de ses couleurs.
-fn themes(ui: &mut egui::Ui, prefs: &mut Prefs) {
+fn themes(ui: &mut egui::Ui, prefs: &mut Prefs, matiere: &crate::matiere::Matiere) {
     use crate::theme::{ThemeId, rgb};
     group(ui, t!("Apparence", "Appearance"), |ui| {
         ui.label(
@@ -206,18 +206,39 @@ fn themes(ui: &mut egui::Ui, prefs: &mut Prefs) {
                 .color(theme::TEXT_FAINT()),
         );
         ui.add_space(6.0);
-        ui.checkbox(
+        crate::matiere::interrupteur(
+            ui,
             &mut prefs.system_frame,
-            t!("Fusionner avec le système (cadre, coins arrondis et boutons de fenêtre du système)", "Blend in with the system (system window frame, rounded corners and buttons)"),
+            t!("Fusionner avec le système", "Blend in with the system"),
+            t!("Cadre, coins arrondis et boutons de fenêtre du système", "System window frame, rounded corners and buttons"),
+            rgb(prefs.theme.palette().accent),
+            true,
         );
-        ui.add_enabled_ui(!prefs.system_frame, |ui| {
-            ui.horizontal(|ui| {
-                use crate::prefs::WindowStyle;
-                ui.label(t!("Style de fenêtre", "Window style"));
-                ui.selectable_value(&mut prefs.window_style, WindowStyle::Windows, "Windows");
-                ui.selectable_value(&mut prefs.window_style, WindowStyle::MacCustom, "macOS Custom");
-            });
-        });
+        // Style de la barre de titre de l'app : tuiles comme le choix du thème (sans effet avec le cadre du
+        // système).
+        {
+            use crate::prefs::WindowStyle;
+            ui.add_space(14.0);
+            ui.label(RichText::new(t!("Style de fenêtre", "Window style")).strong().color(theme::TEXT()));
+            ui.label(
+                RichText::new(t!("Barre de titre et coins de la fenêtre de l'app.", "Title bar and corners of the app window."))
+                    .small()
+                    .color(theme::TEXT_FAINT()),
+            );
+            ui.add_space(8.0);
+            let accent = rgb(prefs.theme.palette().accent);
+            crate::matiere::tuiles(
+                ui,
+                &[(WindowStyle::Windows, "Windows"), (WindowStyle::MacCustom, "macOS Custom")],
+                &mut prefs.window_style,
+                accent,
+                !prefs.system_frame,
+                t!("Cadre du système : désactive « Fusionner avec le système » pour choisir.", "System frame: turn off “Blend in with the system” to choose."),
+                &|p, r, s| crate::matiere::apercu_fenetre(p, r, s == WindowStyle::MacCustom),
+            );
+        }
+        // Matière de la fenêtre (règle 13).
+        crate::matiere::reglages(ui, &mut prefs.matiere, matiere, rgb(prefs.theme.palette().accent));
         ui.add_space(10.0);
         let gap = 10.0;
         let cols = 3;

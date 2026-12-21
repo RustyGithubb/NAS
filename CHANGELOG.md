@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.2.2 — 2026-12-21
+### Ajouts
+- Réglages › Apparence : nouveau réglage « Matière » pour le fond de la fenêtre. Opaque (couleur pleine), Transparent (couleur qui laisse voir le bureau), Verre (fond flouté du bureau, sous Linux comme sous Windows 11) et Aquarelle (fond d'écran flouté). Si le verre n'est pas disponible sur le PC, la fenêtre reste une couleur translucide.
+- Matière : teinte au choix posée sur le fond (bouton « Par défaut » pour revenir à celle du thème), et réglage de l'opacité, du flou et des couleurs selon la matière choisie.
+- Matière : option « Suivre la matière Entraille » pour reprendre la matière, l'opacité, le flou et les couleurs du thème Entraille ; la teinte reste celle de l'app.
+- La matière s'applique aussi aux onglets détachés et à la fenêtre Fichiers.
+- Réglages › Apparence : le style de fenêtre (Windows ou macOS Custom) se choisit désormais par tuiles avec un aperçu, comme le choix du thème.
+### Modifications
+- « Fusionner avec le système » devient un interrupteur encadré, plus lisible que la simple case à cocher.
+- Les cartes et les panneaux gardent leur propre couleur ; seul le fond de la fenêtre suit la matière choisie.
+
 ## 0.2.1 — 2026-12-19
 ### Ajouts
 - Console pour Linux (testée sur Rocky 10) : archive `nas-console-x86_64-unknown-linux-gnu.tar.xz` avec `install-linux.sh` (console dans `~/.local/bin`, lanceur « NAS » dans le menu des applications). Clé d'accès gardée dans le coffre du bureau (KWallet, GNOME Keyring), une seule fenêtre à la fois, mise à jour automatique depuis Réglages comme sous Windows. « Ce PC » montre « / » et les disques branchés.
