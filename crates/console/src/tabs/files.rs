@@ -1852,7 +1852,7 @@ fn status_bar(ui: &mut egui::Ui, st: &State, server: &Server, items: &[Item], la
                 }
                 ui.spinner();
             } else if let Some((ok, msg)) = last {
-                if ui.small_button("✕").clicked() {
+                if ui.small_button("×").clicked() {
                     server.data().files.last = None;
                 }
                 let t = if *ok { RichText::new(format!("✓ {msg}")).color(theme::TEXT_MUTED()) } else { RichText::new(format!("✗ {msg}")).color(theme::DANGER()) };

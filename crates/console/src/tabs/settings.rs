@@ -220,11 +220,7 @@ fn themes(ui: &mut egui::Ui, prefs: &mut Prefs, matiere: &crate::matiere::Matier
             use crate::prefs::WindowStyle;
             ui.add_space(14.0);
             ui.label(RichText::new(t!("Style de fenêtre", "Window style")).strong().color(theme::TEXT()));
-            ui.label(
-                RichText::new(t!("Barre de titre et coins de la fenêtre de l'app.", "Title bar and corners of the app window."))
-                    .small()
-                    .color(theme::TEXT_FAINT()),
-            );
+            ui.label(RichText::new(t!("Barre de titre et coins de la fenêtre de l'app.", "Title bar and corners of the app window.")).small().color(theme::TEXT_FAINT()));
             ui.add_space(8.0);
             let accent = rgb(prefs.theme.palette().accent);
             crate::matiere::tuiles(
