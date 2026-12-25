@@ -268,6 +268,7 @@ fn fenetre(frame: &eframe::Frame) -> Option<Fenetre> {
 }
 
 /// Rectangle aux coins arrondis en bandes horizontales (x, y, largeur, hauteur), pour la région du flou.
+#[cfg(any(target_os = "linux", test))]
 fn region_arrondie(w: u32, h: u32, r: u32) -> Vec<u32> {
     let r = r.min(w / 2).min(h / 2);
     let mut v = Vec::new();
