@@ -11,6 +11,7 @@
 
 mod backend;
 mod files;
+mod forgejo;
 mod key;
 mod network;
 mod sampler;
@@ -75,8 +76,9 @@ fn main() {
 
     let updater = update::Updater::new(backend.simulated());
     let network = network::NetMonitor::start(backend.simulated());
+    let forgejo = forgejo::Monitor::new(backend.simulated());
     let sync = sync::Sync::open(backend.simulated());
-    let ctx = Arc::new(Ctx { key, status, backend, sites, files: files::Files::new(), updater, network, sync });
+    let ctx = Arc::new(Ctx { key, status, backend, sites, files: files::Files::new(), updater, network, forgejo, sync });
     // Une demande = un fil : un gros transfert de fichier ne bloque pas le reste.
     for request in server.incoming_requests() {
         let ctx = ctx.clone();
@@ -93,6 +95,7 @@ struct Ctx {
     files: files::Files,
     updater: update::Updater,
     network: network::NetMonitor,
+    forgejo: forgejo::Monitor,
     /// Synchronisation des apps ; `None` si son dossier est inaccessible.
     sync: Option<Arc<sync::Sync>>,
 }
@@ -203,6 +206,10 @@ fn route(method: &tiny_http::Method, url: &str, ctx: &Ctx) -> Reply {
         (Post, ["api", "network", "speedtest"]) => match ctx.network.speedtest() {
             Ok(()) => json(200, &ActionResult { ok: true, message: String::new() }),
             Err(message) => json(200, &ActionResult { ok: false, message }),
+        },
+        (Get, ["api", "forgejo"]) => match backend.services() {
+            Ok(list) => json(200, &ctx.forgejo.get(&list)),
+            Err(e) => error(500, &e),
         },
         (Get, ["api", "update"]) => json(200, &ctx.updater.status()),
         (Post, ["api", "update"]) => match ctx.updater.start() {

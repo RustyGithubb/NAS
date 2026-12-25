@@ -13,6 +13,7 @@
 //! - `GET  /api/network` → [`Network`] (ajouté sans changer de version : un agent plus ancien
 //!   répond 404)
 //! - `POST /api/network/speedtest` → [`ActionResult`] (lance un test de débit internet)
+//! - `GET  /api/forgejo` → [`Forgejo`] (ajouté sans changer de version, comme le réseau)
 //! - `GET  /api/files/roots` → `Vec<`[`Root`]`>`
 //! - `GET  /api/files/list?root=&path=` → [`Listing`]
 //! - `GET  /api/files/search?q=` → [`SearchResult`]
@@ -391,6 +392,44 @@ pub struct Network {
     /// Connecté depuis (ms depuis 1970).
     pub connected_since_ms: Option<i64>,
     pub speedtest: SpeedTest,
+}
+
+/// Service de Forgejo, à redémarrer par `/api/services`.
+pub const FORGEJO_UNIT: &str = "forgejo.service";
+
+/// Forgejo, l'hébergeur de projets Git (`GET /api/forgejo`).
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub struct Forgejo {
+    #[serde(default)]
+    pub simulated: bool,
+    /// Sinon, le reste ne veut rien dire.
+    pub installed: bool,
+    pub service: ServiceState,
+    /// Place prise (octets) ; `None` : pas encore mesurée.
+    pub size: Option<u64>,
+    pub backup: Backup,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum BackupState {
+    #[default]
+    NotInstalled,
+    /// Installée, mais pas encore lancée.
+    Never,
+    Running,
+    Done,
+    Failed,
+}
+
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub struct Backup {
+    pub state: BackupState,
+    /// Raison d'un échec, écrite par le script de sauvegarde.
+    #[serde(default)]
+    pub message: String,
+    /// Âge de la dernière copie réussie (secondes), à l'horloge du serveur.
+    pub age_s: Option<u64>,
 }
 
 /// Connexion Wi-Fi en cours.

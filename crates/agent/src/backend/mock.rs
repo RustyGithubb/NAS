@@ -10,7 +10,7 @@ use std::time::Duration;
 use nas_proto::{Action, LogEntry, Logs, Service, ServiceState};
 
 /// Services d'un serveur maison type, et lignes qu'ils écrivent en fonctionnement.
-const CATALOG: [(&str, &str, bool, &[&str]); 9] = [
+const CATALOG: [(&str, &str, bool, &[&str]); 11] = [
     ("nas-agent.service", "NAS — agent de la console", true, &["GET /api/status 200", "GET /api/services 200"]),
     ("ssh.service", "OpenBSD Secure Shell server", true, &["Accepted publickey for dorian from 10.8.0.2 port 51234 ssh2", "Connection closed by 10.8.0.2 port 51234"]),
     ("smbd.service", "Samba SMB Daemon", true, &["connect to service partage initially as user dorian", "closed connection to service partage"]),
@@ -19,6 +19,8 @@ const CATALOG: [(&str, &str, bool, &[&str]); 9] = [
     ("caddy.service", "Caddy (serveur web)", true, &["exemple.fr: GET / 200", "liens.exemple.fr: GET /favicon.ico 404", "certificate obtained successfully: liens.exemple.fr"]),
     ("php8.4-fpm.service", "The PHP 8.4 FastCGI Process Manager", true, &["pool www: server reached pm.max_children setting (5)"]),
     ("mariadb.service", "MariaDB 11.8 database server", true, &["Aborted connection 42 to db: 'wordpress' (Got timeout reading communication packets)"]),
+    ("forgejo.service", "Forgejo (projets Git)", true, &["Completed GET /zoe/essai.git/info/refs 200 OK"]),
+    ("forgejo-sauvegarde.service", "Sauvegarde de Forgejo", false, &["Sauvegarde faite en 7 s, Forgejo arrêté 2 s."]),
     ("worktable-sync.service", "Synchronisation WorkTable", true, &["sync: 3 notes envoyées", "sync: aucun changement"]),
 ];
 

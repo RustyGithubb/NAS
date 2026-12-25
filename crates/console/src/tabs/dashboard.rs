@@ -2,9 +2,9 @@
 //! la largeur (cœurs en grille), puis le réseau et le stockage côte à côte jusqu'en bas.
 
 use eframe::egui::{self, CornerRadius, Margin, Rect, Sense, Stroke, vec2};
-use nas_proto::{Network, SpeedState};
+use nas_proto::{Action, Disk, FORGEJO_UNIT, Network, SpeedState};
 
-use super::{header, unavailable};
+use super::{forgejo, header, unavailable};
 use crate::server::{Link, NetError, Server};
 use crate::{theme, widgets};
 
@@ -29,13 +29,17 @@ pub fn show(ui: &mut egui::Ui, link: &Link, addr: &str, server: &Server) {
     }
     let Link::Online(s) = link else { return };
     server.poll_network();
-    let net = server.data().network.clone();
+    server.poll_forgejo();
+    let (net, forgejo) = {
+        let d = server.data();
+        (d.network.clone(), d.forgejo.clone())
+    };
     let alerts = net.as_ref().and_then(|n| n.as_ref().ok()).map(net_alerts).unwrap_or_default();
     let mem = pct(s.memory.used, s.memory.total);
     let hot = s.temperature_c.is_some_and(|t| t >= HOT_C);
     let disk_full = s.disks.iter().any(|d| pct(d.used, d.total) >= HIGH);
     // En alerte, l'information à côté du nom dit pourquoi (sinon : le système).
-    let reasons: Vec<&str> = [
+    let mut reasons: Vec<&str> = [
         (s.cpu.usage >= HIGH, t!("Processeur saturé", "CPU saturated")),
         (mem >= HIGH, t!("Mémoire saturée", "Memory saturated")),
         (hot, t!("Trop chaud", "Too hot")),
@@ -47,6 +51,7 @@ pub fn show(ui: &mut egui::Ui, link: &Link, addr: &str, server: &Server) {
     .into_iter()
     .filter_map(|(on, why)| on.then_some(why))
     .collect();
+    reasons.extend(forgejo.iter().flat_map(forgejo::alerts));
     let badge = if reasons.is_empty() { s.os.clone() } else { reasons.join("  ·  ") };
     header(ui, overline, &s.hostname, &badge, !reasons.is_empty());
 
@@ -82,7 +87,7 @@ pub fn show(ui: &mut egui::Ui, link: &Link, addr: &str, server: &Server) {
     let bottom = Rect::from_min_max(egui::pos2(full.left(), cpu_rect.bottom() + gap), full.max);
     let net_w = ((bottom.width() - gap) * NET_SHARE).round();
     let net_rect = Rect::from_min_size(bottom.min, vec2(net_w, bottom.height()));
-    let disk_rect = Rect::from_min_max(egui::pos2(net_rect.right() + gap, bottom.top()), bottom.max);
+    let side_rect = Rect::from_min_max(egui::pos2(net_rect.right() + gap, bottom.top()), bottom.max);
     in_rect(ui, net_rect, |ui| widgets::pane(ui, |ui| network(ui, server, &net, &alerts)));
 
     in_rect(ui, cpu_rect, |ui| {
@@ -108,36 +113,59 @@ pub fn show(ui: &mut egui::Ui, link: &Link, addr: &str, server: &Server) {
         });
     });
 
-    in_rect(ui, disk_rect, |ui| {
-        widgets::pane(ui, |ui| {
-            widgets::pane_title(ui, t!("Stockage", "Storage"), |ui| {
-                ui.label(egui::RichText::new(tf!("{} disques", "{} disks", s.disks.len())).color(theme::TEXT_FAINT()));
-            });
-            egui::ScrollArea::vertical().id_salt("dash_disks").auto_shrink([false, false]).show(ui, |ui| {
-                if s.disks.is_empty() {
-                    widgets::empty_state(ui, t!("Aucun disque détecté", "No disk detected"), "");
-                }
-                let w = ui.available_width();
-                for (i, d) in s.disks.iter().enumerate() {
-                    let label = format!("{}  ({})", d.mount, d.fs);
-                    let text = tf!("{} / {}  ·  {} disponibles", "{} / {}  ·  {} available", bytes(d.used), bytes(d.total), bytes(d.available));
-                    if w >= 640.0 {
-                        let (cell, _) = ui.allocate_exact_size(vec2(w, ROW_H), Sense::hover());
-                        gauge_row(ui, cell, ("disk", i), &label, 220.0, pct(d.used, d.total), &text, 240.0);
-                    } else {
-                        // Panneau étroit : nom puis chiffres, jauge sur toute la largeur en dessous.
-                        let (cell, _) = ui.allocate_exact_size(vec2(w, DISK_NARROW_H), Sense::hover());
-                        let p = ui.painter();
-                        p.with_clip_rect(cell).text(cell.left_top() + vec2(0.0, 2.0), egui::Align2::LEFT_TOP, &label, egui::FontId::proportional(13.0), theme::TEXT());
-                        p.with_clip_rect(cell).text(cell.left_top() + vec2(0.0, 20.0), egui::Align2::LEFT_TOP, &text, egui::FontId::proportional(12.0), theme::TEXT_MUTED());
-                        let g = Rect::from_min_size(cell.left_top() + vec2(0.0, 40.0), vec2(w, 6.0));
-                        bar(ui, ("disk", i), g, pct(d.used, d.total));
-                    }
-                }
-            });
+    let Some(f) = &forgejo else {
+        in_rect(ui, side_rect, |ui| storage(ui, &s.disks));
+        ui.allocate_rect(full, Sense::hover());
+        return;
+    };
+    let (busy, result) = {
+        let d = server.data();
+        (d.pending.contains(FORGEJO_UNIT), d.last_action.as_ref().filter(|a| a.0 == FORGEJO_UNIT && a.1 == Action::Restart).map(|a| a.2.clone()))
+    };
+    let forgejo_h = forgejo::height(f, result.is_some());
+    let disk_h = 2.0 * PANE_PAD + TITLE_H + s.disks.len().max(1) as f32 * (DISK_NARROW_H + ui.spacing().item_spacing.y);
+    // Fenêtre trop basse pour les deux panneaux : la colonne défile, aucun n'est écrasé.
+    let h = side_rect.height().max(disk_h + gap + forgejo_h);
+    in_rect(ui, side_rect, |ui| {
+        egui::ScrollArea::vertical().id_salt("dash_side").auto_shrink([false, false]).show(ui, |ui| {
+            let (col, _) = ui.allocate_exact_size(vec2(ui.available_width(), h), Sense::hover());
+            let split = col.bottom() - forgejo_h;
+            in_rect(ui, col.with_max_y(split - gap), |ui| storage(ui, &s.disks));
+            in_rect(ui, col.with_min_y(split), |ui| widgets::pane(ui, |ui| forgejo::show(ui, server, addr, f, busy, result.as_ref())));
         });
     });
     ui.allocate_rect(full, Sense::hover());
+}
+
+/// Stockage : un disque par ligne, ou sur deux lignes en panneau étroit.
+fn storage(ui: &mut egui::Ui, disks: &[Disk]) {
+    widgets::pane(ui, |ui| {
+        widgets::pane_title(ui, t!("Stockage", "Storage"), |ui| {
+            ui.label(egui::RichText::new(tf!("{} disques", "{} disks", disks.len())).color(theme::TEXT_FAINT()));
+        });
+        egui::ScrollArea::vertical().id_salt("dash_disks").auto_shrink([false, false]).show(ui, |ui| {
+            if disks.is_empty() {
+                widgets::empty_state(ui, t!("Aucun disque détecté", "No disk detected"), "");
+            }
+            let w = ui.available_width();
+            for (i, d) in disks.iter().enumerate() {
+                let label = format!("{}  ({})", d.mount, d.fs);
+                let text = tf!("{} / {}  ·  {} disponibles", "{} / {}  ·  {} available", bytes(d.used), bytes(d.total), bytes(d.available));
+                if w >= 640.0 {
+                    let (cell, _) = ui.allocate_exact_size(vec2(w, ROW_H), Sense::hover());
+                    gauge_row(ui, cell, ("disk", i), &label, 220.0, pct(d.used, d.total), &text, 240.0);
+                } else {
+                    // Panneau étroit : nom puis chiffres, jauge sur toute la largeur en dessous.
+                    let (cell, _) = ui.allocate_exact_size(vec2(w, DISK_NARROW_H), Sense::hover());
+                    let p = ui.painter();
+                    p.with_clip_rect(cell).text(cell.left_top() + vec2(0.0, 2.0), egui::Align2::LEFT_TOP, &label, egui::FontId::proportional(13.0), theme::TEXT());
+                    p.with_clip_rect(cell).text(cell.left_top() + vec2(0.0, 20.0), egui::Align2::LEFT_TOP, &text, egui::FontId::proportional(12.0), theme::TEXT_MUTED());
+                    let g = Rect::from_min_size(cell.left_top() + vec2(0.0, 40.0), vec2(w, 6.0));
+                    bar(ui, ("disk", i), g, pct(d.used, d.total));
+                }
+            }
+        });
+    });
 }
 
 /// Ce qui, dans le réseau, mérite le rouge.
@@ -329,22 +357,25 @@ fn rate(bps: u64) -> String {
 
 /// « il y a 40 min », « il y a 2 h », « il y a 12 s ».
 pub(crate) fn ago(ms: i64) -> String {
-    let s = ((now_ms() - ms) / 1000).max(0) as u64;
-    let d = match s {
+    tf!("il y a {}", "{} ago", elapsed(((now_ms() - ms) / 1000).max(0) as u64))
+}
+
+/// « 40 min », « 2 h 05 », « 3 j ».
+pub(super) fn elapsed(s: u64) -> String {
+    match s {
         0..60 => format!("{s} s"),
         60..3600 => format!("{} min", s / 60),
         3600..86_400 => format!("{} h {:02}", s / 3600, s % 3600 / 60),
         _ => tf!("{} j", "{} d", s / 86_400),
-    };
-    tf!("il y a {}", "{} ago", d)
+    }
 }
 
 /// Marge intérieure des panneaux (celle de `widgets::pane`).
-const PANE_PAD: f32 = 16.0;
+pub(super) const PANE_PAD: f32 = 16.0;
 /// Ligne de titre d'un panneau (`widgets::pane_title`), espace compris.
-const TITLE_H: f32 = 44.0;
+pub(super) const TITLE_H: f32 = 44.0;
 /// Hauteur d'une ligne de jauge.
-const ROW_H: f32 = 30.0;
+pub(super) const ROW_H: f32 = 30.0;
 /// Largeur minimale d'une case « cœur » dans la grille, et écart entre les cases.
 const CORE_CELL_MIN: f32 = 220.0;
 const CELL_GAP: f32 = 24.0;

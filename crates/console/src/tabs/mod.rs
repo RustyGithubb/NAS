@@ -3,6 +3,7 @@
 
 pub mod dashboard;
 pub mod files;
+mod forgejo;
 pub mod logs;
 pub mod services;
 pub mod settings;
@@ -146,14 +147,19 @@ pub fn separator(ui: &mut egui::Ui) {
     ui.add_space(4.0);
 }
 
-/// Résultat de la dernière action, en une ligne (✓ en gris, ✗ en rouge) avec ✕ pour masquer.
-/// Renvoie `true` si on a cliqué sur ✕.
+/// Résultat de la dernière action, en une ligne (✓ en gris, ✗ en rouge) avec × pour masquer.
+/// Renvoie `true` si on a cliqué sur ×.
 pub fn result_line(ui: &mut egui::Ui, ok: bool, text: &str) -> bool {
     let mut hide = false;
     ui.horizontal(|ui| {
         let t = if ok { RichText::new(format!("✓ {text}")).color(theme::TEXT_MUTED()) } else { RichText::new(format!("✗ {text}")).color(theme::DANGER()) };
-        ui.add(egui::Label::new(t).truncate());
-        hide = ui.small_button("✕").on_hover_text(t!("Masquer", "Hide")).clicked();
+        // Place du × réservée d'abord : un long message n'élargit pas le panneau.
+        let w = (ui.available_width() - 40.0).max(0.0);
+        ui.scope(|ui| {
+            ui.set_max_width(w);
+            ui.add(egui::Label::new(t).truncate());
+        });
+        hide = ui.small_button("×").on_hover_text(t!("Masquer", "Hide")).clicked();
     });
     hide
 }

@@ -7,7 +7,7 @@ use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 
 use eframe::egui;
-use nas_proto::{Action, ActionResult, FileOp, Listing, LogEntry, Logs, Network, Root, SearchResult, Services, SiteAction, Sites, Status, UpdateState, UpdateStatus};
+use nas_proto::{Action, ActionResult, FileOp, Forgejo, Listing, LogEntry, Logs, Network, Root, SearchResult, Services, SiteAction, Sites, Status, UpdateState, UpdateStatus};
 
 /// Intervalle entre deux demandes d'état.
 const PERIOD: Duration = Duration::from_secs(2);
@@ -74,6 +74,10 @@ pub struct Shared {
     pub network: Option<Result<Network, NetError>>,
     network_polled: Option<Instant>,
     network_in_flight: bool,
+    /// Forgejo (Tableau de bord) ; `None` : pas installé, ou agent trop ancien.
+    pub forgejo: Option<Forgejo>,
+    forgejo_polled: Option<Instant>,
+    forgejo_in_flight: bool,
     /// Synchronisation des apps (onglet Synchro) : dernier état reçu, ou erreur.
     pub sync: Option<Result<nas_proto::sync::Overview, String>>,
     sync_polled: Option<Instant>,
@@ -390,7 +394,8 @@ impl Server {
         let (shared, agent, ctx, unit) = (self.shared.clone(), self.agent.clone(), self.ctx.clone(), unit.to_string());
         std::thread::spawn(move || {
             let path = format!("/api/services/{}/{}", urlencoding::encode(&unit), action.verb());
-            let result = match to.request(&agent, "POST", &path).call() {
+            // Un service peut finir son travail avant de s'arrêter (Forgejo : jusqu'à une minute).
+            let result = match to.request(&agent, "POST", &path).timeout(Duration::from_secs(90)).call() {
                 Ok(r) => r.into_json::<ActionResult>().unwrap_or_else(|e| ActionResult { ok: false, message: e.to_string() }),
                 Err(e) => ActionResult { ok: false, message: describe(e) },
             };
@@ -869,6 +874,37 @@ impl Server {
             s.network_in_flight = false;
             if to.current(&s) {
                 s.network = Some(r);
+            }
+            ctx.request_repaint();
+        });
+    }
+
+    /// À appeler à chaque image par le Tableau de bord : redemande l'état de Forgejo toutes les 5 s.
+    pub fn poll_forgejo(&self) {
+        let to = {
+            let mut s = self.data();
+            if s.forgejo_in_flight || s.forgejo_polled.is_some_and(|t| t.elapsed() < Duration::from_secs(5)) {
+                return;
+            }
+            s.forgejo_in_flight = true;
+            s.forgejo_polled = Some(Instant::now());
+            Target::of(&s)
+        };
+        let (shared, agent, ctx) = (self.shared.clone(), self.agent.clone(), self.ctx.clone());
+        std::thread::spawn(move || {
+            let r = match to.request(&agent, "GET", "/api/forgejo").call() {
+                Ok(r) => r.into_json::<Forgejo>().ok().map(|f| Some(f).filter(|f| f.installed)),
+                // Route inconnue : agent d'avant Forgejo.
+                Err(ureq::Error::Status(404, _)) => Some(None),
+                // Raté passager : le dernier état connu reste affiché.
+                Err(_) => None,
+            };
+            let mut s = lock(&shared);
+            s.forgejo_in_flight = false;
+            if let Some(f) = r
+                && to.current(&s)
+            {
+                s.forgejo = f;
             }
             ctx.request_repaint();
         });
