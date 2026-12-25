@@ -289,7 +289,7 @@ fn overview(ui: &mut egui::Ui, st: &mut State, server: &Server, ov: &Overview, b
             t!("Espace utilisé", "Space used"),
             bytes(ov.used),
             tf!("{} libres", "{} free", bytes(ov.disk_free)),
-            (total > 0).then(|| ov.used as f32 * 100.0 / total as f32),
+            (total > 0).then_some(ov.used as f32 * 100.0 / total as f32),
             false,
         ),
         (

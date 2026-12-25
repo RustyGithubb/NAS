@@ -491,6 +491,43 @@ pub struct SpeedTest {
     pub message: String,
 }
 
+/// Où en est la mise à jour automatique de l'agent (script `deploy/nas-agent-update.sh`, lancé
+/// chaque nuit ou depuis la console).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum UpdateState {
+    /// Aucune recherche faite pour l'instant.
+    #[default]
+    Never,
+    /// Recherche ou mise à jour en cours.
+    Running,
+    /// Déjà à jour.
+    UpToDate,
+    /// Nouvelle version sur GitHub, mais ses vérifications (CI) ne sont pas terminées.
+    Waiting,
+    /// Mis à jour lors de la dernière recherche.
+    Updated,
+    /// Échec (GitHub injoignable, CI en échec, compilation ratée…) : ancienne version gardée.
+    Failed,
+    /// Mise à jour automatique pas installée sur le serveur (`deploy/install.sh`).
+    NotInstalled,
+}
+
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub struct UpdateStatus {
+    pub state: UpdateState,
+    /// Explication en une phrase, écrite par le script.
+    #[serde(default)]
+    pub message: String,
+    /// Version de l'agent en service (ex. « 0.1.0 » ; commit Git abrégé pour un agent compilé sur
+    /// le serveur avant les versions publiées). Nom de champ gardé pour la compatibilité.
+    #[serde(default)]
+    pub commit: String,
+    /// Date de la dernière recherche (ms depuis 1970).
+    #[serde(default)]
+    pub checked_ms: i64,
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -539,41 +576,4 @@ mod tests {
         assert_eq!(Action::from_verb("restart"), Some(Action::Restart));
         assert_eq!(Action::from_verb("kill"), None);
     }
-}
-
-/// Où en est la mise à jour automatique de l'agent (script `deploy/nas-agent-update.sh`, lancé
-/// chaque nuit ou depuis la console).
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum UpdateState {
-    /// Aucune recherche faite pour l'instant.
-    #[default]
-    Never,
-    /// Recherche ou mise à jour en cours.
-    Running,
-    /// Déjà à jour.
-    UpToDate,
-    /// Nouvelle version sur GitHub, mais ses vérifications (CI) ne sont pas terminées.
-    Waiting,
-    /// Mis à jour lors de la dernière recherche.
-    Updated,
-    /// Échec (GitHub injoignable, CI en échec, compilation ratée…) : ancienne version gardée.
-    Failed,
-    /// Mise à jour automatique pas installée sur le serveur (`deploy/install.sh`).
-    NotInstalled,
-}
-
-#[derive(Clone, Debug, Default, Serialize, Deserialize)]
-pub struct UpdateStatus {
-    pub state: UpdateState,
-    /// Explication en une phrase, écrite par le script.
-    #[serde(default)]
-    pub message: String,
-    /// Version de l'agent en service (ex. « 0.1.0 » ; commit Git abrégé pour un agent compilé sur
-    /// le serveur avant les versions publiées). Nom de champ gardé pour la compatibilité.
-    #[serde(default)]
-    pub commit: String,
-    /// Date de la dernière recherche (ms depuis 1970).
-    #[serde(default)]
-    pub checked_ms: i64,
 }
