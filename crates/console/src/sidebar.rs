@@ -176,68 +176,84 @@ fn spinning_logo(ui: &mut egui::Ui, cell: Rect, clicked: bool) {
     paint_logo_rotated(&p, cell.center(), 28.0 * s.scale, s.angle, theme::TEXT());
 }
 
-/// Rectangle arrondi en points (unités du logo, 0 à 100), pour pouvoir le tourner.
-fn rounded_rect(x0: f32, y0: f32, x1: f32, y1: f32, r: f32) -> Vec<(f32, f32)> {
-    use std::f32::consts::FRAC_PI_2;
-    let corners = [(x1 - r, y0 + r, -FRAC_PI_2), (x1 - r, y1 - r, 0.0), (x0 + r, y1 - r, FRAC_PI_2), (x0 + r, y0 + r, 2.0 * FRAC_PI_2)];
-    let mut pts = Vec::new();
-    for (cx, cy, start) in corners {
-        for i in 0..=6 {
-            let a = start + FRAC_PI_2 * i as f32 / 6.0;
-            pts.push((cx + r * a.cos(), cy + r * a.sin()));
+// Logo : cerveau vu de dessus, mêmes tracés que assets/logo.svg (dessin de 256, courbes de Bézier
+// cubiques : point de départ puis trois points par courbe). La moitié droite est le miroir de la
+// gauche autour de x = 128.
+
+/// Contour de l'hémisphère gauche (trait de 15).
+const HEMISPHERE: &[(f32, f32)] = &[
+    (128.0, 82.0),
+    (112.0, 66.0),
+    (86.0, 70.0),
+    (82.0, 90.0),
+    (66.0, 96.0),
+    (64.0, 118.0),
+    (74.0, 130.0),
+    (64.0, 146.0),
+    (70.0, 168.0),
+    (86.0, 174.0),
+    (88.0, 196.0),
+    (112.0, 204.0),
+    (128.0, 192.0),
+];
+/// Fissure entre les deux hémisphères (trait de 12).
+const FISSURE: &[(f32, f32)] = &[(128.0, 82.0), (128.0, 118.0), (128.0, 156.0), (128.0, 192.0)];
+/// Plis de l'hémisphère gauche (traits de 12).
+const PLI_HAUT: &[(f32, f32)] = &[(82.0, 91.0), (90.0, 100.0), (102.0, 101.0), (108.0, 94.0)];
+const PLI_MILIEU: &[(f32, f32)] = &[(75.0, 130.0), (88.0, 133.0), (102.0, 126.0), (104.0, 113.0)];
+const PLI_BAS: &[(f32, f32)] = &[(128.0, 138.0), (114.0, 136.0), (102.0, 144.0), (102.0, 156.0)];
+
+/// Tracé du logo : points, épaisseur, en miroir.
+type Trace = (&'static [(f32, f32)], f32, bool);
+
+const TRACES: &[Trace] = &[
+    (HEMISPHERE, 15.0, false),
+    (HEMISPHERE, 15.0, true),
+    (FISSURE, 12.0, false),
+    (PLI_HAUT, 12.0, false),
+    (PLI_HAUT, 12.0, true),
+    (PLI_MILIEU, 12.0, false),
+    (PLI_MILIEU, 12.0, true),
+    (PLI_BAS, 12.0, false),
+    (PLI_BAS, 12.0, true),
+];
+
+/// Côté du carré qui contient la forme, traits compris, et son centre, dans le dessin de 256.
+const LOGO_SIDE: f32 = 142.0;
+const LOGO_CENTER: (f32, f32) = (128.0, 135.0);
+
+/// Dessine le cerveau, d'une couleur, centré sur `center`, de côté `size`, tourné de `angle`.
+fn paint_brain(p: &Painter, center: Pos2, size: f32, angle: f32, color: Color32) {
+    let k = size / LOGO_SIDE;
+    let rot = egui::emath::Rot2::from_angle(angle);
+    for &(trace, epaisseur, miroir) in TRACES {
+        let at = |(x, y): (f32, f32)| {
+            let x = if miroir { 256.0 - x } else { x };
+            center + rot * vec2((x - LOGO_CENTER.0) * k, (y - LOGO_CENTER.1) * k)
+        };
+        let stroke = Stroke::new(epaisseur * k, color);
+        let mut points = vec![at(trace[0])];
+        for i in (0..trace.len() - 1).step_by(3) {
+            let courbe = [at(trace[i]), at(trace[i + 1]), at(trace[i + 2]), at(trace[i + 3])];
+            let b = egui::epaint::CubicBezierShape::from_points_stroke(courbe, false, Color32::TRANSPARENT, stroke);
+            points.extend(b.flatten(Some(0.05)).into_iter().skip(1));
         }
+        // Bouts ronds (egui n'en a pas : un disque à chaque bout).
+        for bout in [points[0], points[points.len() - 1]] {
+            p.circle_filled(bout, stroke.width / 2.0, color);
+        }
+        p.add(egui::Shape::line(points, stroke));
     }
-    pts
 }
 
 /// Même tracé que `paint_logo`, tourné de `angle` autour de `center`.
 fn paint_logo_rotated(p: &Painter, center: Pos2, size: f32, angle: f32, color: Color32) {
-    let k = size / 100.0;
-    let rot = egui::emath::Rot2::from_angle(angle);
-    let at = |x: f32, y: f32| center + rot * vec2((x - 50.0) * k, (y - 50.0) * k);
-    let w = 5.0 * k;
-    let stroke = Stroke::new(w, color);
-    for (x0, y0, dx, dy) in [(8.0, 8.0, 1.0, 1.0), (92.0, 8.0, -1.0, 1.0), (8.0, 92.0, 1.0, -1.0), (92.0, 92.0, -1.0, -1.0)] {
-        let pts = [at(x0, y0 + 14.0 * dy), at(x0, y0), at(x0 + 14.0 * dx, y0)];
-        p.line_segment([pts[0], pts[1]], stroke);
-        p.line_segment([pts[1], pts[2]], stroke);
-        for q in pts {
-            p.circle_filled(q, w / 2.0, color);
-        }
-    }
-    p.add(egui::Shape::closed_line(rounded_rect(18.0, 18.0, 82.0, 82.0, 10.0).into_iter().map(|(x, y)| at(x, y)).collect(), stroke));
-    let h = (40.0 - 2.0 * 5.0) / 3.0;
-    for i in 0..3 {
-        let y = 30.0 + i as f32 * (h + 5.0);
-        let bay = rounded_rect(30.0, y, 58.0, y + h, 2.5).into_iter().map(|(x, y)| at(x, y)).collect();
-        p.add(egui::Shape::convex_polygon(bay, color, Stroke::NONE));
-        p.circle_filled(at(66.0, y + h / 2.0), h * k * 0.42, color);
-    }
+    paint_brain(p, center, size, angle, color);
 }
 
-/// Logo de l'app, dessiné en vectoriel : équerres aux coins et cadre arrondi (comme WorkTable),
-/// trois baies de disque à l'intérieur.
+/// Logo de l'app, dessiné en vectoriel : cerveau vu de dessus (deux hémisphères, fissure, plis).
 pub fn paint_logo(p: &Painter, r: Rect, color: Color32) {
-    let k = r.width() / 100.0;
-    let at = |x: f32, y: f32| r.min + vec2(x * k, y * k);
-    let w = 5.0 * k;
-    let stroke = Stroke::new(w, color);
-    for (x0, y0, dx, dy) in [(8.0, 8.0, 1.0, 1.0), (92.0, 8.0, -1.0, 1.0), (8.0, 92.0, 1.0, -1.0), (92.0, 92.0, -1.0, -1.0)] {
-        let pts = [at(x0, y0 + 14.0 * dy), at(x0, y0), at(x0 + 14.0 * dx, y0)];
-        p.line_segment([pts[0], pts[1]], stroke);
-        p.line_segment([pts[1], pts[2]], stroke);
-        for q in pts {
-            p.circle_filled(q, w / 2.0, color);
-        }
-    }
-    p.rect_stroke(Rect::from_min_max(at(18.0, 18.0), at(82.0, 82.0)), CornerRadius::same((10.0 * k) as u8), stroke, egui::StrokeKind::Middle);
-    // Baies : barre pleine + voyant creux à droite.
-    let h = (40.0 - 2.0 * 5.0) / 3.0;
-    for i in 0..3 {
-        let y = 30.0 + i as f32 * (h + 5.0);
-        p.rect_filled(Rect::from_min_max(at(30.0, y), at(58.0, y + h)), CornerRadius::same((2.5 * k).round() as u8), color);
-        p.circle_filled(at(66.0, y + h / 2.0), h * k * 0.42, color);
-    }
+    paint_brain(p, r.center(), r.width(), 0.0, color);
 }
 
 fn nav_button(ui: &mut egui::Ui, tab: Tab, active: bool, hl: &mut Liquid) -> egui::Response {

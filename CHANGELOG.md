@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.2.3 — 2026-12-30
+### Ajouts
+- Tableau de bord : nouveau panneau Forgejo qui montre l'état du service, la place qu'il prend, la date de la dernière sauvegarde, et permet de le redémarrer.
+- Nouveau logo de la console : un cerveau vu de dessus sur fond noir. Il apparaît dans la fenêtre, dans l'icône du programme (Windows et Linux) et dans la barre latérale, où il tourne toujours au clic.
+### Modifications
+- Fichiers : la croix de fermeture des onglets est plus lisible.
+- Sous Windows, le réglage de flou propre à Linux est ignoré, pour éviter un effet inutile.
+- Compatibilité avec la version récente de Rust (1.101) : corrections de compilation et de mise en forme, sans changement visible pour l'utilisateur.
+
 ## 0.2.2 — 2026-12-21
 ### Ajouts
 - Réglages › Apparence : nouveau réglage « Matière » pour le fond de la fenêtre. Opaque (couleur pleine), Transparent (couleur qui laisse voir le bureau), Verre (fond flouté du bureau, sous Linux comme sous Windows 11) et Aquarelle (fond d'écran flouté). Si le verre n'est pas disponible sur le PC, la fenêtre reste une couleur translucide.
