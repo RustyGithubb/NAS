@@ -6,6 +6,8 @@
 mod i18n;
 mod account_panel;
 mod app;
+#[cfg(target_os = "linux")]
+mod desktop_icon;
 mod drives;
 mod icons;
 mod instance;
@@ -25,11 +27,15 @@ mod titlebar;
 mod update;
 mod widgets;
 
+const LOGO: &[u8] = include_bytes!("../assets/logo.png");
+
 fn main() -> eframe::Result<()> {
     // Déjà ouverte : elle revient au premier plan au lieu d'en ouvrir une deuxième.
     if !instance::single_instance() {
         return Ok(());
     }
+    #[cfg(target_os = "linux")]
+    desktop_icon::refresh(LOGO);
     let options = eframe::NativeOptions {
         viewport: eframe::egui::ViewportBuilder::default()
             .with_title("NAS")
@@ -42,7 +48,7 @@ fn main() -> eframe::Result<()> {
             // préférences (`titlebar::apply_system_frame`).
             .with_decorations(false)
             // Icône de la fenêtre et de la barre des tâches (logo de la barre latérale).
-            .with_icon(eframe::icon_data::from_png_bytes(include_bytes!("../assets/logo.png")).unwrap_or_default())
+            .with_icon(eframe::icon_data::from_png_bytes(LOGO).unwrap_or_default())
             // Linux : identifiant de la fenêtre, relié au lanceur NAS.desktop (installer/install-linux.sh).
             .with_app_id("NAS"),
         renderer: eframe::Renderer::Glow,
